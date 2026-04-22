@@ -1,0 +1,16 @@
+
+Araştırması yapılmış markalar gelecek ve buradan benzer benzer değil diyecek
+İzlenene markalarda tabloya marka adının yanına bir sütun daha eklkenecek
+sütun ismi araştırma adı olacak ve burada input olacak
+customers müşteri listesi methodunda bülten ekleyelim mi?
+
+1. Header bülten için kontrol sağlanacak
+2. Filtreler için revizyon yapılacak
+3. Uzman İnceleme de kartlara Başvuru numaralarını ekleyeceğiz
+4. Görselleri büyütelim
+5. Uzman inceleme kartındaki firmaya basıldığı zaman Firma filtresinde o firma olacak markaya basıldığı
+zaman marka filtresi dolsun
+
+
+
+UZMAN İNCELEME -> Şube Seçildikten sonra o şubeye ait firmalar geliyor tablo halinde -> Tablodan firmayı seçtiği zaman tabloyu kaldırıyorum markalar tablosu gelsin -> marka seçildiği zaman yeni monitoring detail page tasarımı gelecek 

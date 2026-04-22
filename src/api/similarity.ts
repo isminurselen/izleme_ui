@@ -200,10 +200,19 @@ export const similarityApi = {
 
   /* --- BISK İnceleme --- */
 
-  /** BISK inceleme kuyruğu */
+  /** BISK inceleme kuyruğu — bulletin_id ZORUNLU (useBulletin().selectedId'den gelmeli) */
   listBiskQueue(
-    params: { page?: number; page_size?: number; status?: string } = {},
-  ): Promise<BiskQueueOut[]> {
+    params: {
+      bulletin_id: string
+      page?: number
+      page_size?: number
+      status?: 'pending' | 'approved' | 'rejected'
+      branch_id?: string
+      customer_id?: string
+      sort?: string
+      ascending?: boolean
+    },
+  ): Promise<Paged<BiskQueueOut>> {
     return get('/similarity/review/bisk-queue', params as Record<string, unknown>)
   },
 

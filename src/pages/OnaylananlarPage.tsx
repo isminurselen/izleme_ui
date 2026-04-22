@@ -19,7 +19,7 @@ import {
 import { HEADER_HEIGHT } from '../components/Header.tsx'
 import { similarityApi, reportingApi, customersApi } from '../api'
 import type { ConfirmedOut, CustomerOut } from '../api'
-import { getStoredBulletinId } from '../utils/bulletinCache.ts'
+import { useBulletin } from '../context/BulletinContext.tsx'
 import { generateReport } from '../utils/reportPdf.ts'
 import ConfirmedCard from '../components/ConfirmedCard.tsx'
 
@@ -35,6 +35,7 @@ const SOURCE_MAP: Record<DecisionFilter, string | undefined> = {
 }
 
 export default function OnaylananlarPage() {
+  const { selectedId: bulletinId } = useBulletin()
   const [items,   setItems]   = useState<ConfirmedOut[]>([])
 
   const [loading, setLoading] = useState(false)
@@ -88,17 +89,16 @@ export default function OnaylananlarPage() {
     }
   }, [])
 
-  const fetchData = useCallback(async (source?: string, customerId?: string | null) => {
+  const fetchData = useCallback(async (bulletin: string | null, source?: string, customerId?: string | null) => {
     setLoading(true)
     setError(null)
     try {
-      const bulletinId = getStoredBulletinId()
       const params: { page: number; page_size: number; source?: string; bulletin_id?: string; customer_id?: string } = {
         page: 1,
         page_size: 100,
       }
       if (source)     params.source      = source
-      if (bulletinId) params.bulletin_id = bulletinId
+      if (bulletin)   params.bulletin_id = bulletin
       if (customerId) params.customer_id = customerId
       const raw = await similarityApi.listConfirmed(params)
       const list: ConfirmedOut[] = Array.isArray(raw)
@@ -113,8 +113,8 @@ export default function OnaylananlarPage() {
   }, [])
 
   useEffect(() => {
-    fetchData(SOURCE_MAP[filter], companyFilter)
-  }, [fetchData, filter, companyFilter])
+    fetchData(bulletinId, SOURCE_MAP[filter], companyFilter)
+  }, [fetchData, bulletinId, filter, companyFilter])
 
   return (
     <Box
@@ -212,7 +212,7 @@ export default function OnaylananlarPage() {
             <Button
               size="sm"
               leftIcon={<IconRefresh size={15} />}
-              onClick={() => fetchData(SOURCE_MAP[filter], companyFilter)}
+              onClick={() => fetchData(bulletinId, SOURCE_MAP[filter], companyFilter)}
               loading={loading}
               sx={{
                 backgroundColor: '#2A2459',
@@ -228,7 +228,6 @@ export default function OnaylananlarPage() {
                 leftIcon={<IconFileReport size={15} />}
                 loading={reportLoading}
                 onClick={async () => {
-                  const bulletinId = getStoredBulletinId()
                   if (!bulletinId) return
                   setReportLoading(true)
                   try {

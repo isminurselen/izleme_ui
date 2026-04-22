@@ -1,32 +1,9 @@
 import { Box, Text, Group, Stack, Progress, Button } from '@mantine/core'
 import { IconArrowRight } from '@tabler/icons-react'
-import type { ConfirmedOut } from '../api/types/similarity.ts'
+import type { ConfirmedOut } from '../api'
+import { toPercent, getRiskColor, getRiskLabel, getSourceLabel } from '../utils/similarity'
 
-function toPercent(score: number): number {
-  return Math.round((score > 1 ? score / 100 : score) * 100)
-}
-
-function getRiskColor(riskLevel: string): string {
-  const r = riskLevel?.toLowerCase()
-  if (r === 'high'   || r?.includes('yüksek')) return '#e03131'
-  if (r === 'medium' || r?.includes('orta'))   return '#f76707'
-  return '#37b24d'
-}
-
-function getRiskLabel(riskLevel: string): string {
-  const r = riskLevel?.toLowerCase()
-  if (r === 'high'   || r?.includes('yüksek')) return 'YÜKSEK'
-  if (r === 'medium' || r?.includes('orta'))   return 'ORTA'
-  return 'DÜŞÜK'
-}
-
-export function getSourceLabel(source: string): string {
-  const s = (source ?? '').toLowerCase()
-  if (s === 'auto' || s === 'auto_detected' || s.includes('oto')) return 'Oto Onay'
-  if (s === 'expert' || s.includes('uzman')) return 'Uzman Onayı'
-  if (s === 'bisk')                          return 'BISK Onayı'
-  return source ?? '-'
-}
+export { getSourceLabel }
 
 function getNotificationStatus(status: string): string {
   if (status === 'pending') return 'Bildirim Bekliyor'

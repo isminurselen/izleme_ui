@@ -4,7 +4,7 @@ import { IconChevronLeft, IconChevronRight, IconSearch, IconBuilding } from '@ta
 import { HEADER_HEIGHT } from '../components/Header.tsx'
 import { FOOTER_HEIGHT } from '../components/Footer.tsx'
 import { coreApi, customersApi, trademarksApi } from '../api'
-import { getStoredBulletinId } from '../utils/bulletinCache.ts'
+import { useBulletin } from '../context/BulletinContext.tsx'
 import type { BranchOut, CustomerOut, TrademarkOut } from '../api'
 import ReviewCard from '../components/ReviewCard.tsx'
 import type { ReviewItem } from '../components/ReviewCard.tsx'
@@ -98,6 +98,7 @@ const INPUT_STYLES = {
 
 
 export default function ExpertQueue2() {
+  const { selectedId: bulletinId } = useBulletin()
   const [items, setItems] = useState<ReviewItem[]>(DUMMY_ITEMS)
 
   const [branchId,      setBranchId]      = useState('')
@@ -132,7 +133,6 @@ export default function ExpertQueue2() {
     }
     let cancelled = false
     setFirmaListLoading(true)
-    const bulletinId = getStoredBulletinId()
     customersApi.list({
       page: firmaListPage,
       page_size: FIRMA_PAGE_SIZE,
@@ -147,7 +147,7 @@ export default function ExpertQueue2() {
       .catch(() => { if (!cancelled) setFirmaList([]) })
       .finally(() => { if (!cancelled) setFirmaListLoading(false) })
     return () => { cancelled = true }
-  }, [branchId, firmaListPage])
+  }, [branchId, bulletinId, firmaListPage])
 
   const handleBranchSearch = (query: string) => {
     if (branchDebounceRef.current) clearTimeout(branchDebounceRef.current)

@@ -72,6 +72,7 @@ export default function Sidebar({ opened, onClose }: SidebarProps) {
           onClick={onClose}
           radius="md"
           size="md"
+          aria-label="Menüyü kapat"
           sx={{
             color: '#2A2459',
             '&:hover': { backgroundColor: '#EEEDF7' },

@@ -125,7 +125,7 @@ export default function MarkaPage() {
               <Button
                 size="xs"
                 leftIcon={<IconEye size={13} />}
-                onClick={() => navigate(`/uzman-inceleme?trademark_id=${id}`)}
+                onClick={() => navigate(`/marka/uzman-inceleme?trademark_id=${id}`)}
                 sx={{ backgroundColor: '#3B7DD8', '&:hover': { backgroundColor: '#2f68b8' } }}
               >
                 İnceleme
@@ -133,7 +133,7 @@ export default function MarkaPage() {
               <Button
                 size="xs"
                 leftIcon={<IconHistory size={13} />}
-                onClick={() => navigate(`/onaylananlar?trademark_id=${id}`)}
+                onClick={() => navigate(`/marka/onaylananlar?trademark_id=${id}`)}
                 sx={{ backgroundColor: '#7048e8', '&:hover': { backgroundColor: '#5c3bc4' } }}
               >
                 Geçmiş

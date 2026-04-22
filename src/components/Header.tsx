@@ -47,6 +47,7 @@ export default function Header() {
           <Group position="center" sx={{ width: '100%', padding: '0 24px' }}>
             <UnstyledButton
               onClick={handleLogoClick}
+              aria-label="Anasayfa"
               sx={{ cursor: isAuthenticated() ? 'pointer' : 'default' }}
             >
               <img
@@ -58,7 +59,7 @@ export default function Header() {
           </Group>
         ) : (
           <Group position="apart" sx={{ width: '100%', padding: '0 24px' }}>
-            <UnstyledButton onClick={handleLogoClick}>
+            <UnstyledButton onClick={handleLogoClick} aria-label="Anasayfa">
               <img
                 src={logo}
                 alt="Destek Patent"
@@ -74,6 +75,7 @@ export default function Header() {
                   size="sm"
                   radius="md"
                   placeholder="Bülten seçin"
+                  aria-label="Bülten seçin"
                   withinPortal
                   sx={{ minWidth: 220 }}
                   styles={{
@@ -88,6 +90,7 @@ export default function Header() {
                 radius="xl"
                 size="lg"
                 onClick={() => setSidebarOpen(true)}
+                aria-label="Menüyü aç"
                 sx={{ display: 'none' }}
               >
                 <IconMenu2 size={20} color="#fff" />

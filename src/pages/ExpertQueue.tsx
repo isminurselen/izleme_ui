@@ -8,7 +8,9 @@ import {
   Loader,
   Alert,
   Menu,
+  Notification,
   Select,
+  Stack,
   Tabs,
   Pagination,
 } from '@mantine/core'
@@ -16,12 +18,14 @@ import {
   IconRefresh,
   IconChevronDown,
   IconAlertCircle,
+  IconCheck,
+  IconX,
   IconSearch,
 } from '@tabler/icons-react'
 import { HEADER_HEIGHT } from '../components/Header.tsx'
 import { FOOTER_HEIGHT } from '../components/Footer.tsx'
 import { similarityApi, coreApi, customersApi, trademarksApi } from '../api'
-import { getStoredBulletinId } from '../utils/bulletinCache.ts'
+import { useBulletin } from '../context/BulletinContext.tsx'
 import type { ExpertReviewOut, BranchOut, CustomerOut, TrademarkOut } from '../api'
 import ExpertCard from '../components/ExpertCard.tsx'
 
@@ -68,6 +72,7 @@ const TAB_SORT: Partial<Record<TabValue, string>> = {
 }
 
 export default function ExpertQueue() {
+  const { selectedId: bulletinId } = useBulletin()
   const [items,      setItems]      = useState<ExpertReviewOut[]>([])
   const [total,      setTotal]      = useState(0)
   const [totalPages, setTotalPages] = useState(1)
@@ -75,7 +80,14 @@ export default function ExpertQueue() {
   const [loading,    setLoading]    = useState(false)
   const [actionId,   setActionId]   = useState<string | null>(null)
   const [error,      setError]      = useState<string | null>(null)
+  const [toast,      setToast]      = useState<{ kind: 'success' | 'error'; message: string } | null>(null)
   const [activeTab,  setActiveTab]  = useState<TabValue>('tumu')
+
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(null), 3000)
+    return () => clearTimeout(t)
+  }, [toast])
   const [branchId,      setBranchId]      = useState('')
   const [branchOptions, setBranchOptions] = useState<BranchOut[]>([])
   const [branchLoading, setBranchLoading] = useState(false)
@@ -104,7 +116,7 @@ export default function ExpertQueue() {
       } finally {
         setBranchLoading(false)
       }
-    }, 1000)
+    }, 350)
   }
 
   const handleFirmaSearch = (query: string) => {
@@ -119,7 +131,7 @@ export default function ExpertQueue() {
       } finally {
         setFirmaLoading(false)
       }
-    }, 1000)
+    }, 350)
   }
 
   const handleMarkaSearch = (query: string) => {
@@ -138,7 +150,7 @@ export default function ExpertQueue() {
       } finally {
         setMarkaLoading(false)
       }
-    }, 1000)
+    }, 350)
   }
 
   const [searchParams, setSearchParams] = useSearchParams()
@@ -148,15 +160,14 @@ export default function ExpertQueue() {
     statusFromUrl === 'rejected' ? 'Reddedildi' : 'Bekleyen'
   const [filter, setFilter] = useState<StatusFilter>(initialFilter)
 
-  const fetchData = useCallback(async (status?: string, currentPage = 1, branch = '', customer = '', trademark = '', scoreType = '', sort = '') => {
+  const fetchData = useCallback(async (bulletin: string | null, status?: string, currentPage = 1, branch = '', customer = '', trademark = '', scoreType = '', sort = '') => {
     setLoading(true)
     setError(null)
     try {
-      const bulletinId = getStoredBulletinId()
       const res = await similarityApi.listExpertQueue({
         page: currentPage,
         page_size: PAGE_SIZE,
-        ...(bulletinId ? { bulletin_id:  bulletinId } : {}),
+        ...(bulletin   ? { bulletin_id:  bulletin   } : {}),
         ...(branch     ? { branch_id:    branch     } : {}),
         ...(customer   ? { customer_id:  customer   } : {}),
         ...(trademark  ? { trademark_id: trademark  } : {}),
@@ -182,8 +193,8 @@ export default function ExpertQueue() {
 
   useEffect(() => {
     if (!canFetch) return
-    fetchData(STATUS_MAP[filter], page, branchId, firmaId ?? '', markaId ?? '', TAB_SCORE_TYPE[activeTab] ?? '', TAB_SORT[activeTab] ?? '')
-  }, [fetchData, filter, page, branchId, firmaId, markaId, activeTab, canFetch])
+    fetchData(bulletinId, STATUS_MAP[filter], page, branchId, firmaId ?? '', markaId ?? '', TAB_SCORE_TYPE[activeTab] ?? '', TAB_SORT[activeTab] ?? '')
+  }, [fetchData, bulletinId, filter, page, branchId, firmaId, markaId, activeTab, canFetch])
 
   const handleFilterChange = (opt: StatusFilter) => {
     setFilter(opt)
@@ -199,8 +210,12 @@ export default function ExpertQueue() {
       await similarityApi.approveExpert(id, { notes: note || undefined })
       setItems((prev) => prev.filter((item) => item.id !== id))
       setTotal((prev) => prev - 1)
+      setToast({ kind: 'success', message: 'Eşleşme onaylandı.' })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Onaylama başarısız.')
+      setToast({
+        kind: 'error',
+        message: err instanceof Error ? err.message : 'Onaylama başarısız.',
+      })
     } finally {
       setActionId(null)
     }
@@ -212,8 +227,12 @@ export default function ExpertQueue() {
       await similarityApi.rejectExpert(id, { notes: note || undefined })
       setItems((prev) => prev.filter((item) => item.id !== id))
       setTotal((prev) => prev - 1)
+      setToast({ kind: 'success', message: 'Eşleşme reddedildi.' })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Reddetme başarısız.')
+      setToast({
+        kind: 'error',
+        message: err instanceof Error ? err.message : 'Reddetme başarısız.',
+      })
     } finally {
       setActionId(null)
     }
@@ -222,11 +241,14 @@ export default function ExpertQueue() {
   const cardList = (
     <>
       {!canFetch && (
-        <Group position="center" py={60}>
-          <Text sx={{ color: '#868e96', fontSize: 14 }}>
-            {'Lütfen Şube alanını doldurun.'}
+        <Stack align="center" spacing={6} py={60}>
+          <Text sx={{ color: '#2A2459', fontSize: 15, fontWeight: 600 }}>
+            Başlamak için bir şube seçin
           </Text>
-        </Group>
+          <Text sx={{ color: '#868e96', fontSize: 13, textAlign: 'center', maxWidth: 420 }}>
+            Uzman inceleme listesi şube bazlıdır. Yukarıdaki filtreden bir şube seçerek başlayın.
+          </Text>
+        </Stack>
       )}
       {canFetch && loading && (
         <Group position="center" py={60}>
@@ -294,6 +316,30 @@ export default function ExpertQueue() {
         overflow: 'hidden',
       }}
     >
+      {/* Toast bildirimi */}
+      {toast && (
+        <Box
+          role="status"
+          aria-live="polite"
+          sx={{
+            position: 'fixed',
+            top: HEADER_HEIGHT + 16,
+            right: 24,
+            zIndex: 1000,
+            minWidth: 280,
+          }}
+        >
+          <Notification
+            icon={toast.kind === 'success' ? <IconCheck size={18} /> : <IconX size={18} />}
+            color={toast.kind === 'success' ? 'green' : 'red'}
+            title={toast.kind === 'success' ? 'Başarılı' : 'Hata'}
+            onClose={() => setToast(null)}
+          >
+            {toast.message}
+          </Notification>
+        </Box>
+      )}
+
       {/* Başlık paneli */}
       <Box sx={{ backgroundColor: '#fff', borderBottom: '1.5px solid rgba(42, 36, 89, 0.5)', padding: '12px 24px' }}>
         <Group position="apart" align="center">
@@ -334,7 +380,7 @@ export default function ExpertQueue() {
             <Button
               size="sm"
               leftIcon={<IconRefresh size={15} />}
-              onClick={() => canFetch && fetchData(STATUS_MAP[filter], page, branchId, firmaId ?? '', markaId ?? '', TAB_SCORE_TYPE[activeTab] ?? '', TAB_SORT[activeTab] ?? '')}
+              onClick={() => canFetch && fetchData(bulletinId, STATUS_MAP[filter], page, branchId, firmaId ?? '', markaId ?? '', TAB_SCORE_TYPE[activeTab] ?? '', TAB_SORT[activeTab] ?? '')}
               loading={loading}
               sx={{ backgroundColor: '#2A2459', '&:hover': { backgroundColor: '#3B3570' } }}
             >
@@ -348,12 +394,14 @@ export default function ExpertQueue() {
       <Box sx={{ backgroundColor: '#fff', borderBottom: '1.5px solid rgba(42, 36, 89, 0.5)', padding: '10px 24px' }}>
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
           <Select
-            placeholder="Şube"
+            placeholder="Şube (zorunlu)"
+            aria-label="Şube seçin (zorunlu)"
             icon={branchLoading ? <Loader size={14} color="violet" /> : <IconSearch size={14} />}
             size="sm"
             radius="md"
             searchable
             clearable
+            required
             limit={5}
             onSearchChange={handleBranchSearch}
             value={branchId || null}
@@ -362,7 +410,13 @@ export default function ExpertQueue() {
             filter={() => true}
             nothingFound={!branchLoading ? 'Sonuç bulunamadı' : ''}
             withinPortal
-            styles={{ input: { borderColor: 'rgba(42, 36, 89, 0.5)', '&:focus': { borderColor: 'rgba(42, 36, 89, 0.5)' } } }}
+            styles={{
+              input: {
+                borderColor: branchId ? 'rgba(42, 36, 89, 0.5)' : '#2A2459',
+                borderWidth: branchId ? 1 : 2,
+                '&:focus': { borderColor: '#2A2459' },
+              },
+            }}
           />
           <Select
             placeholder="Firma"

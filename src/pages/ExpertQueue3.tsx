@@ -19,13 +19,14 @@ import { FOOTER_HEIGHT } from '../components/Footer.tsx'
 import BranchCard from '../components/BranchCard.tsx'
 import ReviewCard from '../components/ReviewCard.tsx'
 import type { ReviewItem } from '../components/ReviewCard.tsx'
-import { coreApi } from '../api/core.ts'
-import type { BranchOut } from '../api/core.ts'
-import { customersApi } from '../api/customers.ts'
-import type { CustomerOut, CustomerFilter } from '../api/types/customer.ts'
-import { similarityApi } from '../api/similarity.ts'
-import type { ExpertReviewOut } from '../api/types/similarity.ts'
-import { getStoredBulletinId } from '../utils/bulletinCache.ts'
+import { coreApi, customersApi, similarityApi } from '../api'
+import type {
+  BranchOut,
+  CustomerOut,
+  CustomerFilter,
+  ExpertReviewOut,
+} from '../api'
+import { useBulletin } from '../context/BulletinContext.tsx'
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -86,6 +87,7 @@ interface TrademarkGroup {
 // ── Component ──────────────────────────────────────────────────────────────
 
 export default function ExpertQueue3() {
+  const { selectedId: bulletinId } = useBulletin()
   // ── Step 1: Branches ────────────────────────────────────────────
   const [branches, setBranches] = useState<BranchOut[]>([])
   const [branchesLoading, setBranchesLoading] = useState(true)
@@ -133,7 +135,6 @@ export default function ExpertQueue3() {
     if (!selectedBranch) return
     let cancelled = false
     setIsLoading(true)
-    const bulletinId = getStoredBulletinId()
     const colName = columnFilters.find((f) => f.id === 'name')?.value as string | undefined
     const colTaxId = columnFilters.find((f) => f.id === 'tax_id')?.value as string | undefined
     const colCountry = columnFilters.find((f) => f.id === 'country_code')?.value as
@@ -163,14 +164,13 @@ export default function ExpertQueue3() {
     return () => {
       cancelled = true
     }
-  }, [selectedBranch, pagination.pageIndex, pagination.pageSize, globalFilter, columnFilters])
+  }, [selectedBranch, bulletinId, pagination.pageIndex, pagination.pageSize, globalFilter, columnFilters])
 
   // ── Fetch reviews and group by trademark ─────────────────────────
   useEffect(() => {
     if (!selectedCustomer) return
     let cancelled = false
     setReviewLoading(true)
-    const bulletinId = getStoredBulletinId()
     similarityApi
       .listExpertQueue({
         customer_id: selectedCustomer.id,
@@ -200,7 +200,7 @@ export default function ExpertQueue3() {
     return () => {
       cancelled = true
     }
-  }, [selectedCustomer, selectedBranch])
+  }, [selectedCustomer, selectedBranch, bulletinId])
 
   // ── Handlers ─────────────────────────────────────────────────────
   const handleBranchSelect = (branch: BranchOut) => {

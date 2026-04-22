@@ -1,25 +1,8 @@
 import { useState } from 'react'
 import { Box, Text, Group, Button, Textarea, Divider, Tooltip, Portal } from '@mantine/core'
-import type { ExpertReviewOut } from '../api/types/similarity.ts'
 import { logoUrl, trademarkLogoUrl } from '../api'
-
-function toPercent(score: number): number {
-  return Math.round((score > 1 ? score / 100 : score) * 100)
-}
-
-function getRiskColor(riskLevel: string): string {
-  const r = riskLevel?.toLowerCase()
-  if (r === 'high'   || r?.includes('yüksek')) return '#e03131'
-  if (r === 'medium' || r?.includes('orta'))   return '#f76707'
-  return '#37b24d'
-}
-
-function getRiskLabel(riskLevel: string): string {
-  const r = riskLevel?.toLowerCase()
-  if (r === 'high'   || r?.includes('yüksek')) return 'YÜKSEK'
-  if (r === 'medium' || r?.includes('orta'))   return 'ORTA'
-  return 'DÜŞÜK'
-}
+import type { ExpertReviewOut } from '../api'
+import { toPercent, getRiskColor, getRiskLabel } from '../utils/similarity'
 
 function LogoPreview({ src, alt }: { src: string; alt: string }) {
   const [visible, setVisible] = useState(false)

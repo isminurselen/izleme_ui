@@ -184,19 +184,19 @@ export const similarityApi = {
     return get('/similarity/review/expert-grouped', params as Record<string, unknown>)
   },
 
-  /** Uzman inceleme kuyruğu — v2 (marka bazlı gruplu yanıt) */
+  /** Uzman inceleme kuyruğu — v2 (marka bazlı gruplu yanıt).
+   *  bulletin_id ve branch_id ZORUNLU (useBulletin().selectedId + Şube seçimi). */
   listExpertQueueV2(
     params: {
-      page?: number
-      page_size?: number
-      bulletin_id?: string
-      branch_id?: string
+      bulletin_id: string
+      branch_id: string
       customer_id?: string
       trademark_id?: string
-      score_type?: string
+      status?: 'pending' | 'approved' | 'rejected'
       sort?: string
-      status?: string
-    } = {},
+      page?: number
+      page_size?: number
+    },
   ): Promise<Paged<ExpertQueueV2Group>> {
     return get('/similarity/review/expert-queue-v2', params as Record<string, unknown>)
   },
@@ -246,10 +246,19 @@ export const similarityApi = {
 
   /* --- Onaylananlar --- */
 
-  /** Onaylanmış benzer marka kararları */
+  /** Onaylanmış benzer marka kararları — bulletin_id ZORUNLU (useBulletin().selectedId'den gelmeli) */
   listConfirmed(
-    params: { page?: number; page_size?: number; source?: string; bulletin_id?: string; customer_id?: string } = {},
-  ): Promise<ConfirmedOut[] | Paged<ConfirmedOut>> {
+    params: {
+      bulletin_id: string
+      source?: 'auto' | 'expert' | 'bisk_approved'
+      customer_id?: string
+      branch_id?: string
+      sort?: string
+      ascending?: boolean
+      page?: number
+      page_size?: number
+    },
+  ): Promise<Paged<ConfirmedOut>> {
     return get('/similarity/review/confirmed', params as Record<string, unknown>)
   },
 }

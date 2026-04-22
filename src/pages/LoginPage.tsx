@@ -31,14 +31,18 @@ export default function LoginPage() {
   const [rememberMe, setRememberMe] = useState(false)
   const [error, setError] = useState('')
 
-  /* Kayıtlı kimlik bilgilerini form açılışında yükle */
+  /* Kayıtlı e-posta adresini form açılışında yükle (şifre asla saklanmaz) */
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY)
-    if (saved) {
-      const parsed = JSON.parse(saved) as { email: string; password: string }
-      setEmail(parsed.email)
-      setPassword(parsed.password)
-      setRememberMe(true)
+    if (!saved) return
+    try {
+      const parsed = JSON.parse(saved) as { email?: string }
+      if (parsed?.email) {
+        setEmail(parsed.email)
+        setRememberMe(true)
+      }
+    } catch {
+      localStorage.removeItem(STORAGE_KEY)
     }
   }, [])
 
@@ -48,7 +52,7 @@ export default function LoginPage() {
 
     if (email === CREDENTIALS.email && password === CREDENTIALS.password) {
       if (rememberMe) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ email, password }))
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ email }))
       } else {
         localStorage.removeItem(STORAGE_KEY)
       }

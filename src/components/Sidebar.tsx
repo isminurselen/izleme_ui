@@ -15,10 +15,17 @@ interface SidebarProps {
   onClose: () => void
 }
 
-const NAV_ITEMS = [
-  { label: 'Marka', icon: IconShieldCheck, href: '/marka' },
-  { label: 'Patent', icon: IconCertificate, href: '/patent' },
-  { label: 'Tasarım', icon: IconPalette, href: '/tasarim' },
+interface NavItem {
+  label: string
+  icon: typeof IconShieldCheck
+  href: string
+  disabled?: boolean
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { label: 'Marka', icon: IconShieldCheck, href: '/marka/dashboard' },
+  { label: 'Patent', icon: IconCertificate, href: '/anasayfa', disabled: true },
+  { label: 'Tasarım', icon: IconPalette, href: '/anasayfa', disabled: true },
 ]
 
 const navLinkSx = {
@@ -95,13 +102,17 @@ export default function Sidebar({ opened, onClose }: SidebarProps) {
 
       {/* Nav menüler */}
       <Stack spacing={2} p={12} sx={{ flex: 1 }}>
-        {NAV_ITEMS.map(({ label, icon: Icon, href }) => (
+        {NAV_ITEMS.map(({ label, icon: Icon, href, disabled }) => (
           <NavLink
             key={label}
-            label={label}
+            label={disabled ? `${label} (Yakında)` : label}
             icon={<Icon size={19} stroke={1.6} />}
-            onClick={() => handleNav(href)}
-            sx={navLinkSx}
+            onClick={() => !disabled && handleNav(href)}
+            disabled={disabled}
+            sx={{
+              ...navLinkSx,
+              ...(disabled && { opacity: 0.5, cursor: 'not-allowed' }),
+            }}
           />
         ))}
       </Stack>

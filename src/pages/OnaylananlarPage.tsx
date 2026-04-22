@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
+import { useEffect, useState, useCallback, useMemo } from 'react'
 import {
   Box,
   Text,
@@ -20,14 +20,16 @@ import { HEADER_HEIGHT } from '../components/Header.tsx'
 import { similarityApi, reportingApi, customersApi } from '../api'
 import type { ConfirmedOut, CustomerOut } from '../api'
 import { useBulletin } from '../context/BulletinContext.tsx'
+import { useDebouncedCallback } from '../hooks/useDebouncedCallback.ts'
 import { generateReport } from '../utils/reportPdf.ts'
 import ConfirmedCard from '../components/ConfirmedCard.tsx'
 
 type DecisionFilter = 'Tümü' | 'Oto Onay' | 'Uzman Onayı' | 'BISK Onayı'
+type ApiSource = 'auto' | 'expert' | 'bisk_approved'
 
 const FILTER_OPTIONS: DecisionFilter[] = ['Tümü', 'Oto Onay', 'Uzman Onayı', 'BISK Onayı']
 
-const SOURCE_MAP: Record<DecisionFilter, string | undefined> = {
+const SOURCE_MAP: Record<DecisionFilter, ApiSource | undefined> = {
   'Tümü':        undefined,
   'Oto Onay':    'auto',
   'Uzman Onayı': 'expert',
@@ -48,34 +50,23 @@ export default function OnaylananlarPage() {
   const [companyFilter, setCompanyFilter] = useState<string | null>(null)
   const [firmaOptions,  setFirmaOptions]  = useState<CustomerOut[]>([])
   const [firmaLoading,  setFirmaLoading]  = useState(false)
-  const firmaDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const handleFirmaSearch = useCallback((query: string) => {
-    if (firmaDebounceRef.current) clearTimeout(firmaDebounceRef.current)
-    firmaDebounceRef.current = setTimeout(async () => {
-      setFirmaLoading(true)
-      try {
-        const res = await customersApi.list({ q: query, page_size: 20 })
-        setFirmaOptions(res.items ?? [])
-      } catch {
-        setFirmaOptions([])
-      } finally {
-        setFirmaLoading(false)
-      }
-    }, 1000)
-  }, [])
+  const handleFirmaSearch = useDebouncedCallback(async (query: string) => {
+    setFirmaLoading(true)
+    try {
+      const res = await customersApi.list({ q: query, page_size: 20 })
+      setFirmaOptions(res.items ?? [])
+    } catch {
+      setFirmaOptions([])
+    } finally {
+      setFirmaLoading(false)
+    }
+  }, 350)
 
   const firmaSelectData = useMemo(
     () => firmaOptions.map((c) => ({ value: c.id, label: c.name })),
     [firmaOptions],
   )
-
-  const filteredItems = useMemo(() => {
-    if (!companyFilter) return items
-    const selectedName = firmaOptions.find((c) => c.id === companyFilter)?.name
-    if (!selectedName) return items
-    return items.filter((i) => i.similarity.customer_name === selectedName)
-  }, [items, companyFilter, firmaOptions])
 
   const handleWithdraw = useCallback(async (id: string) => {
     setRevertingId(id)
@@ -89,22 +80,22 @@ export default function OnaylananlarPage() {
     }
   }, [])
 
-  const fetchData = useCallback(async (bulletin: string | null, source?: string, customerId?: string | null) => {
+  const fetchData = useCallback(async (
+    bulletin: string,
+    source: ApiSource | undefined,
+    customerId: string | null,
+  ) => {
     setLoading(true)
     setError(null)
     try {
-      const params: { page: number; page_size: number; source?: string; bulletin_id?: string; customer_id?: string } = {
+      const res = await similarityApi.listConfirmed({
+        bulletin_id: bulletin,
         page: 1,
         page_size: 100,
-      }
-      if (source)     params.source      = source
-      if (bulletin)   params.bulletin_id = bulletin
-      if (customerId) params.customer_id = customerId
-      const raw = await similarityApi.listConfirmed(params)
-      const list: ConfirmedOut[] = Array.isArray(raw)
-        ? raw
-        : ((raw as unknown as { items?: ConfirmedOut[] }).items ?? [])
-      setItems(list)
+        ...(source     ? { source }                       : {}),
+        ...(customerId ? { customer_id: customerId }      : {}),
+      })
+      setItems(res.items ?? [])
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Veri yüklenirken hata oluştu.')
     } finally {
@@ -113,6 +104,7 @@ export default function OnaylananlarPage() {
   }, [])
 
   useEffect(() => {
+    if (!bulletinId) return
     fetchData(bulletinId, SOURCE_MAP[filter], companyFilter)
   }, [fetchData, bulletinId, filter, companyFilter])
 
@@ -141,7 +133,7 @@ export default function OnaylananlarPage() {
               KESİNLEŞMİŞ BENZERLİKLER
             </Text>
             <Text sx={{ fontSize: 13, color: '#868e96' }}>
-              {loading ? '-' : `${filteredItems.length} Kayıt`}
+              {loading ? '-' : `${items.length} Kayıt`}
             </Text>
           </Group>
 
@@ -151,11 +143,7 @@ export default function OnaylananlarPage() {
               placeholder="Firma Seçiniz"
               data={firmaSelectData}
               value={companyFilter}
-              onChange={(val) => {
-                setCompanyFilter(val)
-                if (val) localStorage.setItem('dp_selected_customer_id', val)
-                else localStorage.removeItem('dp_selected_customer_id')
-              }}
+              onChange={setCompanyFilter}
               onSearchChange={handleFirmaSearch}
               icon={firmaLoading
                 ? <Loader size={14} color="violet" />
@@ -212,8 +200,9 @@ export default function OnaylananlarPage() {
             <Button
               size="sm"
               leftIcon={<IconRefresh size={15} />}
-              onClick={() => fetchData(bulletinId, SOURCE_MAP[filter], companyFilter)}
+              onClick={() => bulletinId && fetchData(bulletinId, SOURCE_MAP[filter], companyFilter)}
               loading={loading}
+              disabled={!bulletinId}
               sx={{
                 backgroundColor: '#2A2459',
                 '&:hover': { backgroundColor: '#3B3570' },
@@ -270,15 +259,15 @@ export default function OnaylananlarPage() {
           </Alert>
         )}
 
-        {!loading && !error && filteredItems.length === 0 && (
+        {!loading && !error && items.length === 0 && (
           <Group position="center" py={60}>
             <Text sx={{ color: '#868e96', fontSize: 14 }}>Kayıt bulunamadı.</Text>
           </Group>
         )}
 
-        {!loading && !error && filteredItems.length > 0 && (
+        {!loading && !error && items.length > 0 && (
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 32, alignItems: 'start' }}>
-            {filteredItems.map((item) => (
+            {items.map((item) => (
               <ConfirmedCard
                 key={item.id}
                 item={item}

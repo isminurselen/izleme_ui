@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import {
   Box,
   Text,
@@ -8,6 +8,7 @@ import {
   Loader,
   Alert,
   Menu,
+  Pagination,
   Select,
 } from '@mantine/core'
 import {
@@ -21,6 +22,8 @@ import { FOOTER_HEIGHT } from '../components/Footer.tsx'
 import { similarityApi, coreApi, customersApi } from '../api'
 import type { BiskQueueOut, BranchOut, CustomerOut } from '../api'
 import { useBulletin } from '../context/BulletinContext.tsx'
+import { normalizeTr } from '../utils/text.ts'
+import { useDebouncedCallback } from '../hooks/useDebouncedCallback.ts'
 import BiskCard from '../components/BiskCard.tsx'
 
 type StatusFilter = 'Bekleyen' | 'Onaylandı' | 'Reddedildi'
@@ -36,13 +39,6 @@ const STATUS_MAP: Record<StatusFilter, ApiStatus> = {
 
 const DEBOUNCE_MS = 350
 
-const normalize = (s: string) =>
-  s
-    .replace(/İ/g, 'i').replace(/I/g, 'i')
-    .toLowerCase()
-    .replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g')
-    .replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c')
-
 const SELECT_STYLES = {
   input: {
     borderColor: 'rgba(42, 36, 89, 0.5)',
@@ -50,10 +46,14 @@ const SELECT_STYLES = {
   },
 }
 
+const PAGE_SIZE = 20
+
 export default function BiskOnayPage() {
   const { selectedId: bulletinId } = useBulletin()
   const [items,      setItems]      = useState<BiskQueueOut[]>([])
   const [total,      setTotal]      = useState(0)
+  const [totalPages, setTotalPages] = useState(1)
+  const [page,       setPage]       = useState(1)
   const [loading,    setLoading]    = useState(false)
   const [actionId,   setActionId]   = useState<string | null>(null)
   const [error,      setError]      = useState<string | null>(null)
@@ -63,63 +63,57 @@ export default function BiskOnayPage() {
   const [branchId,      setBranchId]      = useState<string | null>(null)
   const [branchOptions, setBranchOptions] = useState<BranchOut[]>([])
   const [branchLoading, setBranchLoading] = useState(false)
-  const branchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Firma filtresi (opsiyonel)
   const [customerId,      setCustomerId]      = useState<string | null>(null)
   const [customerOptions, setCustomerOptions] = useState<CustomerOut[]>([])
   const [customerLoading, setCustomerLoading] = useState(false)
-  const customerDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const handleBranchSearch = (query: string) => {
-    if (branchDebounceRef.current) clearTimeout(branchDebounceRef.current)
-    branchDebounceRef.current = setTimeout(async () => {
-      setBranchLoading(true)
-      try {
-        const res = await coreApi.listBranches({ q: normalize(query), page_size: 5 })
-        setBranchOptions(res.items ?? [])
-      } catch {
-        setBranchOptions([])
-      } finally {
-        setBranchLoading(false)
-      }
-    }, DEBOUNCE_MS)
-  }
+  const handleBranchSearch = useDebouncedCallback(async (query: string) => {
+    setBranchLoading(true)
+    try {
+      const res = await coreApi.listBranches({ q: normalizeTr(query), page_size: 5 })
+      setBranchOptions(res.items ?? [])
+    } catch {
+      setBranchOptions([])
+    } finally {
+      setBranchLoading(false)
+    }
+  }, DEBOUNCE_MS)
 
-  const handleCustomerSearch = (query: string) => {
-    if (customerDebounceRef.current) clearTimeout(customerDebounceRef.current)
-    customerDebounceRef.current = setTimeout(async () => {
-      setCustomerLoading(true)
-      try {
-        const res = await customersApi.list({ q: normalize(query), page_size: 5 })
-        setCustomerOptions(res.items ?? [])
-      } catch {
-        setCustomerOptions([])
-      } finally {
-        setCustomerLoading(false)
-      }
-    }, DEBOUNCE_MS)
-  }
+  const handleCustomerSearch = useDebouncedCallback(async (query: string) => {
+    setCustomerLoading(true)
+    try {
+      const res = await customersApi.list({ q: normalizeTr(query), page_size: 5 })
+      setCustomerOptions(res.items ?? [])
+    } catch {
+      setCustomerOptions([])
+    } finally {
+      setCustomerLoading(false)
+    }
+  }, DEBOUNCE_MS)
 
   const fetchData = useCallback(async (
     bulletin: string,
     status: ApiStatus,
     branch: string | null,
     customer: string | null,
+    currentPage: number,
   ) => {
     setLoading(true)
     setError(null)
     try {
       const res = await similarityApi.listBiskQueue({
         bulletin_id: bulletin,
-        page: 1,
-        page_size: 20,
+        page: currentPage,
+        page_size: PAGE_SIZE,
         status,
         ...(branch   ? { branch_id:   branch }   : {}),
         ...(customer ? { customer_id: customer } : {}),
       })
       setItems(res.items ?? [])
       setTotal(res.count ?? 0)
+      setTotalPages(res.pages ?? 1)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Veri yüklenirken hata oluştu.')
     } finally {
@@ -129,8 +123,13 @@ export default function BiskOnayPage() {
 
   useEffect(() => {
     if (!bulletinId) return
-    fetchData(bulletinId, STATUS_MAP[filter], branchId, customerId)
-  }, [fetchData, bulletinId, filter, branchId, customerId])
+    fetchData(bulletinId, STATUS_MAP[filter], branchId, customerId, page)
+  }, [fetchData, bulletinId, filter, branchId, customerId, page])
+
+  /* Filtre değiştiğinde 1. sayfaya dön */
+  useEffect(() => {
+    setPage(1)
+  }, [filter, branchId, customerId, bulletinId])
 
   const handleApprove = async (id: string, note: string) => {
     setActionId(id)
@@ -267,7 +266,7 @@ export default function BiskOnayPage() {
               size="sm"
               leftIcon={<IconRefresh size={15} />}
               onClick={() =>
-                bulletinId && fetchData(bulletinId, STATUS_MAP[filter], branchId, customerId)
+                bulletinId && fetchData(bulletinId, STATUS_MAP[filter], branchId, customerId, page)
               }
               aria-label="Listeyi yenile"
               loading={loading}
@@ -331,6 +330,29 @@ export default function BiskOnayPage() {
               />
             ))}
           </Stack>
+        )}
+
+        {bulletinId && !loading && totalPages > 1 && (
+          <Group position="apart" align="center" mt={24}>
+            <Text size="sm" color="dimmed">
+              Toplam {total} kayıt · Sayfa {page} / {totalPages}
+            </Text>
+            <Pagination
+              value={page}
+              onChange={setPage}
+              total={totalPages}
+              size="sm"
+              radius="md"
+              styles={{
+                control: {
+                  '&[data-active]': {
+                    backgroundColor: '#2A2459',
+                    borderColor: '#2A2459',
+                  },
+                },
+              }}
+            />
+          </Group>
         )}
       </Box>
     </Box>

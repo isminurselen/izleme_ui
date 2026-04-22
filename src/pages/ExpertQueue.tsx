@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   Box,
@@ -26,6 +26,8 @@ import { HEADER_HEIGHT } from '../components/Header.tsx'
 import { FOOTER_HEIGHT } from '../components/Footer.tsx'
 import { similarityApi, coreApi, customersApi, trademarksApi } from '../api'
 import { useBulletin } from '../context/BulletinContext.tsx'
+import { normalizeTr } from '../utils/text.ts'
+import { useDebouncedCallback } from '../hooks/useDebouncedCallback.ts'
 import type { ExpertReviewOut, BranchOut, CustomerOut, TrademarkOut } from '../api'
 import ExpertCard from '../components/ExpertCard.tsx'
 
@@ -33,13 +35,6 @@ type StatusFilter = 'Bekleyen' | 'Onaylandı' | 'Reddedildi'
 type TabValue = 'tumu' | 'metin' | 'fonetik' | 'gorsel' | 'semantik'
 
 const PAGE_SIZE = 20
-
-const normalize = (s: string) =>
-  s
-    .replace(/İ/g, 'i').replace(/I/g, 'i')
-    .toLowerCase()
-    .replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g')
-    .replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c')
 
 const FILTER_OPTIONS: StatusFilter[] = ['Bekleyen', 'Onaylandı', 'Reddedildi']
 
@@ -91,67 +86,54 @@ export default function ExpertQueue() {
   const [branchId,      setBranchId]      = useState('')
   const [branchOptions, setBranchOptions] = useState<BranchOut[]>([])
   const [branchLoading, setBranchLoading] = useState(false)
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const [firmaId,      setFirmaId]      = useState<string | null>(null)
   const [firmaOptions, setFirmaOptions] = useState<CustomerOut[]>([])
   const [firmaLoading, setFirmaLoading] = useState(false)
-  const firmaDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const [markaId,      setMarkaId]      = useState<string | null>(null)
   const [markaOptions, setMarkaOptions] = useState<TrademarkOut[]>([])
   const [markaLoading, setMarkaLoading] = useState(false)
-  const markaDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  const handleBranchSearch = useDebouncedCallback(async (query: string) => {
+    setBranchLoading(true)
+    try {
+      const results = await coreApi.listBranches({ q: normalizeTr(query), page_size: 5 })
+      setBranchOptions(results.items ?? [])
+    } catch {
+      setBranchOptions([])
+    } finally {
+      setBranchLoading(false)
+    }
+  }, 350)
 
-  const handleBranchSearch = (query: string) => {
-    if (debounceRef.current) clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(async () => {
-      setBranchLoading(true)
-      try {
-        const results = await coreApi.listBranches({ q: normalize(query), page_size: 5 })
-        setBranchOptions(results.items ?? [])
-      } catch {
-        setBranchOptions([])
-      } finally {
-        setBranchLoading(false)
-      }
-    }, 350)
-  }
+  const handleFirmaSearch = useDebouncedCallback(async (query: string) => {
+    setFirmaLoading(true)
+    try {
+      const results = await customersApi.list({ q: normalizeTr(query), page_size: 5 })
+      setFirmaOptions(results.items ?? [])
+    } catch {
+      setFirmaOptions([])
+    } finally {
+      setFirmaLoading(false)
+    }
+  }, 350)
 
-  const handleFirmaSearch = (query: string) => {
-    if (firmaDebounceRef.current) clearTimeout(firmaDebounceRef.current)
-    firmaDebounceRef.current = setTimeout(async () => {
-      setFirmaLoading(true)
-      try {
-        const results = await customersApi.list({ q: normalize(query), page_size: 5 })
-        setFirmaOptions(results.items ?? [])
-      } catch {
-        setFirmaOptions([])
-      } finally {
-        setFirmaLoading(false)
-      }
-    }, 350)
-  }
-
-  const handleMarkaSearch = (query: string) => {
-    if (markaDebounceRef.current) clearTimeout(markaDebounceRef.current)
-    markaDebounceRef.current = setTimeout(async () => {
-      setMarkaLoading(true)
-      try {
-        const results = await trademarksApi.list({
-          q: normalize(query),
-          page_size: 5,
-          ...(firmaId ? { customer_id: firmaId } : {}),
-        })
-        setMarkaOptions(results.items ?? [])
-      } catch {
-        setMarkaOptions([])
-      } finally {
-        setMarkaLoading(false)
-      }
-    }, 350)
-  }
+  const handleMarkaSearch = useDebouncedCallback(async (query: string) => {
+    setMarkaLoading(true)
+    try {
+      const results = await trademarksApi.list({
+        q: normalizeTr(query),
+        page_size: 5,
+        ...(firmaId ? { customer_id: firmaId } : {}),
+      })
+      setMarkaOptions(results.items ?? [])
+    } catch {
+      setMarkaOptions([])
+    } finally {
+      setMarkaLoading(false)
+    }
+  }, 350)
 
   const [searchParams, setSearchParams] = useSearchParams()
   const statusFromUrl = searchParams.get('status')
@@ -174,14 +156,10 @@ export default function ExpertQueue() {
         ...(scoreType  ? { score_type:   scoreType  } : {}),
         ...(sort       ? { sort                     } : {}),
         ...(status     ? { status                   } : {}),
-      } as Parameters<typeof similarityApi.listExpertQueue>[0])
-      const paged = res as unknown as { items: ExpertReviewOut[]; count: number; pages: number }
-      const list = Array.isArray(paged) ? paged : (paged.items ?? [])
-      const count = Array.isArray(paged) ? paged.length : (paged.count ?? list.length)
-      const pages = Array.isArray(paged) ? 1 : (paged.pages ?? 1)
-      setItems(list)
-      setTotal(count)
-      setTotalPages(pages)
+      })
+      setItems(res.items ?? [])
+      setTotal(res.count ?? 0)
+      setTotalPages(res.pages ?? 1)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Veri yüklenirken hata oluştu.')
     } finally {

@@ -31,6 +31,8 @@ export interface CustomerFilter {
   name?: string | null
   tax_id?: string | null
   country_code?: string[]
+  branch_id?: string | null
+  bulletin_id?: string | null
   sort?: string | null
   page?: number
   page_size?: number | null

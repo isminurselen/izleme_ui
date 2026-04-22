@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Box,
   Text,
@@ -20,6 +20,7 @@ import { LEFT_SIDEBAR_WIDTH } from "../components/LeftSidebar.tsx";
 import { similarityApi, customersApi } from "../api";
 import type { BenzerlikArastirmasiTabloVerisi, CustomerOut } from "../api";
 import { useBulletin } from "../context/BulletinContext.tsx";
+import { useDebouncedCallback } from "../hooks/useDebouncedCallback.ts";
 
 const DURUM_MAP: Record<string, { label: string; color: string }> = {
   completed: { label: "Tamamlandı", color: "green" },
@@ -90,19 +91,15 @@ export default function BenzerlikArastirmasiPage() {
 
   const [customers, setCustomers] = useState<CustomerOut[]>([]);
   const [firmaLoading, setFirmaLoading] = useState(false);
-  const firmaDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const fetchCustomers = (q: string) => {
-    if (firmaDebounce.current) clearTimeout(firmaDebounce.current);
-    firmaDebounce.current = setTimeout(() => {
-      setFirmaLoading(true);
-      customersApi
-        .list({ q: q || undefined, page_size: 100 })
-        .then((res) => setCustomers(res.items))
-        .catch(() => setCustomers([]))
-        .finally(() => setFirmaLoading(false));
-    }, 300);
-  };
+  const fetchCustomers = useDebouncedCallback((q: string) => {
+    setFirmaLoading(true);
+    customersApi
+      .list({ q: q || undefined, page_size: 100 })
+      .then((res) => setCustomers(res.items))
+      .catch(() => setCustomers([]))
+      .finally(() => setFirmaLoading(false));
+  }, 300);
 
   useEffect(() => {
     if (modalOpen) fetchCustomers("");

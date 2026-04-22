@@ -1,8 +1,11 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { bulletinsApi } from '../api'
 import type { BulletinOut } from '../api'
-import { getBulletinCache, setBulletinCache, getStoredBulletinId, setStoredBulletinId } from '../utils/bulletinCache.ts'
+import {
+  getBulletinCache,
+  setBulletinCache,
+} from '../utils/bulletinCache.ts'
 
 interface BulletinContextValue {
   bulletins: BulletinOut[]
@@ -17,44 +20,48 @@ const BulletinContext = createContext<BulletinContextValue>({
 })
 
 export function BulletinProvider({ children }: { children: ReactNode }) {
-  const cached = getBulletinCache()
+  // Cache'i sadece ilk render'da oku (her render'da localStorage hit atılmasın)
+  const initialCacheRef = useRef(getBulletinCache())
+  const cached = initialCacheRef.current
 
-  // bulletin_id key'i varsa onu kullan, yoksa cache'deki selectedId'yi kullan
-  const storedBulletinId = getStoredBulletinId()
   const [bulletins, setBulletins] = useState<BulletinOut[]>(cached?.items ?? [])
   const [selectedId, setSelectedIdState] = useState<string | null>(
-    storedBulletinId ?? cached?.selectedId ?? null,
+    cached?.selectedId ?? null,
   )
 
-  const setSelectedId = (id: string | null) => {
-    setSelectedIdState(id)
-    setBulletinCache(bulletins, id)
-    if (id) setStoredBulletinId(id)
-  }
-
+  /* Mount'ta: cache boşsa fetch; cache var ama selectedId yoksa en güncel bülteni seç */
   useEffect(() => {
-    if (getBulletinCache()) {
-      // Cache var ama bulletin_id key'i yoksa en güncel bülteni seç
-      if (!getStoredBulletinId() && cached?.items?.length) {
-        const firstId = cached.items[0].id
-        setSelectedIdState(firstId)
-        setBulletinCache(cached.items, firstId)
+    if (cached) {
+      if (!cached.selectedId && cached.items.length > 0) {
+        setSelectedIdState(cached.items[0].id)
       }
       return
     }
+    let cancelled = false
     bulletinsApi
       .list({ sort: '-bulletin_number', page_size: 50 })
       .then((res) => {
-        const storedId = getStoredBulletinId()
-        const firstId  = res.items[0]?.id ?? null
-        // bulletin_id key'i yoksa en güncel bülteni otomatik seç
-        const resolvedId = storedId ?? firstId
+        if (cancelled) return
         setBulletins(res.items)
-        setSelectedIdState(resolvedId)
-        setBulletinCache(res.items, resolvedId)
+        setSelectedIdState(res.items[0]?.id ?? null)
       })
-      .catch(() => {})
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+      .catch(() => {
+        /* BulletinContext tüketicileri selectedId == null ise bekler */
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [cached])
+
+  /* bulletins veya selectedId değiştikçe cache'i senkronize et — tek kaynak */
+  useEffect(() => {
+    if (bulletins.length === 0) return
+    setBulletinCache(bulletins, selectedId)
+  }, [bulletins, selectedId])
+
+  const setSelectedId = (id: string | null) => {
+    setSelectedIdState(id)
+  }
 
   return (
     <BulletinContext.Provider value={{ bulletins, selectedId, setSelectedId }}>

@@ -23,7 +23,6 @@ import { coreApi, customersApi, similarityApi } from '../api'
 import type {
   BranchOut,
   CustomerOut,
-  CustomerFilter,
   ExpertReviewOut,
 } from '../api'
 import { useBulletin } from '../context/BulletinContext.tsx'
@@ -150,7 +149,7 @@ export default function ExpertQueue3() {
         ...(colTaxId ? { tax_id: colTaxId } : {}),
         ...(colCountry ? { country_code: [colCountry] } : {}),
         ...(bulletinId ? { bulletin_id: bulletinId } : {}),
-      } as unknown as CustomerFilter)
+      })
       .then((res) => {
         if (!cancelled) {
           setData(res.items)

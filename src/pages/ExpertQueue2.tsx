@@ -1,23 +1,17 @@
-﻿import { useState, useRef, useEffect } from 'react'
+﻿import { useState, useEffect } from 'react'
 import { Box, Text, Button, Group, Stack, Paper, Select, Loader, Table, Pagination } from '@mantine/core'
 import { IconChevronLeft, IconChevronRight, IconSearch, IconBuilding } from '@tabler/icons-react'
 import { HEADER_HEIGHT } from '../components/Header.tsx'
 import { FOOTER_HEIGHT } from '../components/Footer.tsx'
 import { coreApi, customersApi, trademarksApi } from '../api'
 import { useBulletin } from '../context/BulletinContext.tsx'
+import { normalizeTr } from '../utils/text.ts'
+import { useDebouncedCallback } from '../hooks/useDebouncedCallback.ts'
 import type { BranchOut, CustomerOut, TrademarkOut } from '../api'
 import ReviewCard from '../components/ReviewCard.tsx'
 import type { ReviewItem } from '../components/ReviewCard.tsx'
 
 const FIRMA_PAGE_SIZE = 20
-
-const normalize = (s: string) =>
-  s
-    .replace(/İ/g, 'i').replace(/I/g, 'i')
-    .toLowerCase()
-    .replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g')
-    .replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c')
-
 
 const DUMMY_ITEMS: ReviewItem[] = [
   {
@@ -105,17 +99,14 @@ export default function ExpertQueue2() {
   const [branchLabel,   setBranchLabel]   = useState('')
   const [branchOptions, setBranchOptions] = useState<BranchOut[]>([])
   const [branchLoading, setBranchLoading] = useState(false)
-  const branchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const [firmaId,      setFirmaId]      = useState<string | null>(null)
   const [firmaOptions, setFirmaOptions] = useState<CustomerOut[]>([])
   const [firmaLoading, setFirmaLoading] = useState(false)
-  const firmaDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const [markaId,      setMarkaId]      = useState<string | null>(null)
   const [markaOptions, setMarkaOptions] = useState<TrademarkOut[]>([])
   const [markaLoading, setMarkaLoading] = useState(false)
-  const markaDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const [firmaList,        setFirmaList]        = useState<CustomerOut[]>([])
   const [firmaListLoading, setFirmaListLoading] = useState(false)
@@ -137,7 +128,7 @@ export default function ExpertQueue2() {
       page: firmaListPage,
       page_size: FIRMA_PAGE_SIZE,
       ...(bulletinId ? { bulletin_id: bulletinId } : {}),
-    } as Parameters<typeof customersApi.list>[0])
+    })
       .then((res) => {
         if (cancelled) return
         setFirmaList(res.items ?? [])
@@ -149,45 +140,36 @@ export default function ExpertQueue2() {
     return () => { cancelled = true }
   }, [branchId, bulletinId, firmaListPage])
 
-  const handleBranchSearch = (query: string) => {
-    if (branchDebounceRef.current) clearTimeout(branchDebounceRef.current)
-    branchDebounceRef.current = setTimeout(async () => {
-      setBranchLoading(true)
-      try {
-        const res = await coreApi.listBranches({ q: normalize(query), page_size: 10 })
-        setBranchOptions(res.items ?? [])
-      } catch { setBranchOptions([]) }
-      finally { setBranchLoading(false) }
-    }, 600)
-  }
+  const handleBranchSearch = useDebouncedCallback(async (query: string) => {
+    setBranchLoading(true)
+    try {
+      const res = await coreApi.listBranches({ q: normalizeTr(query), page_size: 10 })
+      setBranchOptions(res.items ?? [])
+    } catch { setBranchOptions([]) }
+    finally { setBranchLoading(false) }
+  }, 350)
 
-  const handleFirmaSearch = (query: string) => {
-    if (firmaDebounceRef.current) clearTimeout(firmaDebounceRef.current)
-    firmaDebounceRef.current = setTimeout(async () => {
-      setFirmaLoading(true)
-      try {
-        const res = await customersApi.list({ q: normalize(query), page_size: 5 })
-        setFirmaOptions(res.items ?? [])
-      } catch { setFirmaOptions([]) }
-      finally { setFirmaLoading(false) }
-    }, 1000)
-  }
+  const handleFirmaSearch = useDebouncedCallback(async (query: string) => {
+    setFirmaLoading(true)
+    try {
+      const res = await customersApi.list({ q: normalizeTr(query), page_size: 5 })
+      setFirmaOptions(res.items ?? [])
+    } catch { setFirmaOptions([]) }
+    finally { setFirmaLoading(false) }
+  }, 350)
 
-  const handleMarkaSearch = (query: string) => {
-    if (markaDebounceRef.current) clearTimeout(markaDebounceRef.current)
-    markaDebounceRef.current = setTimeout(async () => {
-      setMarkaLoading(true)
-      try {
-        const res = await trademarksApi.list({
-          q: normalize(query),
-          page_size: 5,
-          ...(firmaId ? { customer_id: firmaId } : {}),
-        })
-        setMarkaOptions(res.items ?? [])
-      } catch { setMarkaOptions([]) }
-      finally { setMarkaLoading(false) }
-    }, 1000)
-  }
+  const handleMarkaSearch = useDebouncedCallback(async (query: string) => {
+    setMarkaLoading(true)
+    try {
+      const res = await trademarksApi.list({
+        q: normalizeTr(query),
+        page_size: 5,
+        ...(firmaId ? { customer_id: firmaId } : {}),
+      })
+      setMarkaOptions(res.items ?? [])
+    } catch { setMarkaOptions([]) }
+    finally { setMarkaLoading(false) }
+  }, 350)
 
   const bekliyor    = items.filter((i) => i.status === 'pending').length
   const benzer      = items.filter((i) => i.status === 'benzer').length

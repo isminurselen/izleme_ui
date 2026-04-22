@@ -1,7 +1,6 @@
 import type { BulletinOut } from '../api'
 
-const CACHE_KEY    = 'dp_bulletins'
-const SELECTED_KEY = 'bulletin_id'
+const CACHE_KEY = 'dp_bulletins'
 
 interface BulletinCache {
   items: BulletinOut[]
@@ -9,6 +8,11 @@ interface BulletinCache {
   cachedAt: string
 }
 
+/**
+ * Cache günlük 8 AM'de geçersiz sayılır.
+ * Not: Tarayıcı lokal saati kullanılır; farklı saat dilimindeki kullanıcı
+ *      backend yayın saatine karşı erken/geç invalidate olabilir.
+ */
 function isCacheExpired(cachedAt: string): boolean {
   const now = new Date()
   const today8AM = new Date(now)
@@ -18,11 +22,10 @@ function isCacheExpired(cachedAt: string): boolean {
 
   if (now >= today8AM) {
     return cachedDate < today8AM
-  } else {
-    const yesterday8AM = new Date(today8AM)
-    yesterday8AM.setDate(yesterday8AM.getDate() - 1)
-    return cachedDate < yesterday8AM
   }
+  const yesterday8AM = new Date(today8AM)
+  yesterday8AM.setDate(yesterday8AM.getDate() - 1)
+  return cachedDate < yesterday8AM
 }
 
 export function getBulletinCache(): BulletinCache | null {
@@ -40,23 +43,20 @@ export function getBulletinCache(): BulletinCache | null {
   }
 }
 
-export function setBulletinCache(items: BulletinOut[], selectedId: string | null): void {
+export function setBulletinCache(
+  items: BulletinOut[],
+  selectedId: string | null,
+): void {
   localStorage.setItem(
     CACHE_KEY,
-    JSON.stringify({ items, selectedId, cachedAt: new Date().toISOString() } satisfies BulletinCache),
+    JSON.stringify({
+      items,
+      selectedId,
+      cachedAt: new Date().toISOString(),
+    } satisfies BulletinCache),
   )
-  if (selectedId) localStorage.setItem(SELECTED_KEY, selectedId)
-}
-
-export function getStoredBulletinId(): string | null {
-  return localStorage.getItem(SELECTED_KEY)
-}
-
-export function setStoredBulletinId(id: string): void {
-  localStorage.setItem(SELECTED_KEY, id)
 }
 
 export function clearBulletinCache(): void {
   localStorage.removeItem(CACHE_KEY)
-  localStorage.removeItem(SELECTED_KEY)
 }

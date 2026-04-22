@@ -43,7 +43,6 @@ import {
   trademarkLogoUrl,
   trademarksApi,
 } from '../api'
-import { getStoredBulletinId } from '../utils/bulletinCache.ts'
 import type {
   BranchOut,
   CustomerOut,
@@ -51,18 +50,23 @@ import type {
   ExpertQueueV2Review,
   TrademarkOut,
 } from '../api'
+import { useBulletin } from '../context/BulletinContext.tsx'
+import { useDebouncedCallback } from '../hooks/useDebouncedCallback.ts'
+import { normalizeTr } from '../utils/text.ts'
+import { toPercent } from '../utils/similarity.ts'
+import { BRAND } from '../theme/brand.ts'
 
 /* ============================================================
    Sabitler
    ============================================================ */
 
 const PAGE_SIZE = 20
-const PRIMARY = '#2A2459'
-const PRIMARY_HOVER = '#3B3570'
-const BORDER = 'rgba(42, 36, 89, 0.5)'
+const PRIMARY = BRAND.primary
+const PRIMARY_HOVER = BRAND.primaryHover
+const BORDER = BRAND.borderSoft
 const DIVIDER = 'rgba(42, 36, 89, 0.15)'
-const BG = '#f5f6fa'
-const LIGHT_BG = '#EEEDF7'
+const BG = BRAND.pageBg
+const LIGHT_BG = BRAND.light
 
 const DECISIONS = {
   PENDING: 'pending',
@@ -71,21 +75,6 @@ const DECISIONS = {
 } as const
 
 type DecisionValue = (typeof DECISIONS)[keyof typeof DECISIONS]
-
-const normalize = (s: string) =>
-  s
-    .replace(/İ/g, 'i')
-    .replace(/I/g, 'i')
-    .toLowerCase()
-    .replace(/ı/g, 'i')
-    .replace(/ş/g, 's')
-    .replace(/ğ/g, 'g')
-    .replace(/ü/g, 'u')
-    .replace(/ö/g, 'o')
-    .replace(/ç/g, 'c')
-
-const toPercent = (score: number): number =>
-  Math.round((score > 1 ? score / 100 : score) * 100)
 
 const riskMeta = (level: string) => {
   const r = level?.toLowerCase()
@@ -125,21 +114,20 @@ const decisionMeta: Record<DecisionValue, { label: string; bg: string; border: s
    ============================================================ */
 
 export default function ExpertQueue4() {
+  const { selectedId: bulletinId } = useBulletin()
+
   /* ----- Kapsam (scope) filtreleri ----- */
   const [branchId, setBranchId] = useState('')
   const [branchOptions, setBranchOptions] = useState<BranchOut[]>([])
   const [branchLoading, setBranchLoading] = useState(false)
-  const branchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const [firmaId, setFirmaId] = useState<string | null>(null)
   const [firmaOptions, setFirmaOptions] = useState<CustomerOut[]>([])
   const [firmaLoading, setFirmaLoading] = useState(false)
-  const firmaDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const [markaId, setMarkaId] = useState<string | null>(null)
   const [markaOptions, setMarkaOptions] = useState<TrademarkOut[]>([])
   const [markaLoading, setMarkaLoading] = useState(false)
-  const markaDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   /* ----- Değerlendirme durumu ----- */
   const [started, setStarted] = useState(false)
@@ -156,77 +144,64 @@ export default function ExpertQueue4() {
   const [toast, setToast] = useState<{ kind: 'success' | 'info'; text: string } | null>(null)
 
   /* ----- Search debouncers ----- */
-  const handleBranchSearch = (query: string) => {
-    if (branchDebounceRef.current) clearTimeout(branchDebounceRef.current)
-    branchDebounceRef.current = setTimeout(async () => {
-      setBranchLoading(true)
-      try {
-        const res = await coreApi.listBranches({ q: normalize(query), page_size: 5 })
-        setBranchOptions(res.items ?? [])
-      } catch {
-        setBranchOptions([])
-      } finally {
-        setBranchLoading(false)
-      }
-    }, 500)
-  }
+  const handleBranchSearch = useDebouncedCallback(async (query: string) => {
+    setBranchLoading(true)
+    try {
+      const res = await coreApi.listBranches({ q: normalizeTr(query), page_size: 5 })
+      setBranchOptions(res.items ?? [])
+    } catch {
+      setBranchOptions([])
+    } finally {
+      setBranchLoading(false)
+    }
+  }, 350)
 
-  const handleFirmaSearch = (query: string) => {
-    if (firmaDebounceRef.current) clearTimeout(firmaDebounceRef.current)
-    firmaDebounceRef.current = setTimeout(async () => {
-      setFirmaLoading(true)
-      try {
-        const res = await customersApi.list({ q: normalize(query), page_size: 5 })
-        setFirmaOptions(res.items ?? [])
-      } catch {
-        setFirmaOptions([])
-      } finally {
-        setFirmaLoading(false)
-      }
-    }, 500)
-  }
+  const handleFirmaSearch = useDebouncedCallback(async (query: string) => {
+    setFirmaLoading(true)
+    try {
+      const res = await customersApi.list({ q: normalizeTr(query), page_size: 5 })
+      setFirmaOptions(res.items ?? [])
+    } catch {
+      setFirmaOptions([])
+    } finally {
+      setFirmaLoading(false)
+    }
+  }, 350)
 
-  const handleMarkaSearch = (query: string) => {
-    if (markaDebounceRef.current) clearTimeout(markaDebounceRef.current)
-    markaDebounceRef.current = setTimeout(async () => {
-      setMarkaLoading(true)
-      try {
-        const res = await trademarksApi.list({
-          q: normalize(query),
-          page_size: 5,
-          ...(firmaId ? { customer_id: firmaId } : {}),
-        })
-        setMarkaOptions(res.items ?? [])
-      } catch {
-        setMarkaOptions([])
-      } finally {
-        setMarkaLoading(false)
-      }
-    }, 500)
-  }
+  const handleMarkaSearch = useDebouncedCallback(async (query: string) => {
+    setMarkaLoading(true)
+    try {
+      const res = await trademarksApi.list({
+        q: normalizeTr(query),
+        page_size: 5,
+        ...(firmaId ? { customer_id: firmaId } : {}),
+      })
+      setMarkaOptions(res.items ?? [])
+    } catch {
+      setMarkaOptions([])
+    } finally {
+      setMarkaLoading(false)
+    }
+  }, 350)
 
   /* ----- Veri çekme ----- */
   const fetchData = useCallback(
-    async (currentPage = 1) => {
-      if (!branchId) return
+    async (currentPage: number, bulletin: string, branch: string) => {
       setLoading(true)
       setError(null)
       try {
-        const bulletinId = getStoredBulletinId()
         const res = await similarityApi.listExpertQueueV2({
+          bulletin_id: bulletin,
+          branch_id: branch,
           page: currentPage,
           page_size: PAGE_SIZE,
           status: 'pending',
-          ...(bulletinId ? { bulletin_id: bulletinId } : {}),
-          ...(branchId ? { branch_id: branchId } : {}),
           ...(firmaId ? { customer_id: firmaId } : {}),
           ...(markaId ? { trademark_id: markaId } : {}),
         })
-        const paged = res as unknown as { items: ExpertQueueV2Group[]; pages?: number }
-        const list = Array.isArray(paged) ? paged : paged.items ?? []
-        const pages = Array.isArray(paged) ? 1 : paged.pages ?? 1
+        const list = res.items ?? []
         setGroups(list)
-        setTotalPages(pages)
+        setTotalPages(res.pages ?? 1)
         setCurrentBrandIndex(0)
         setActiveReviewId(list[0]?.reviews[0]?.id ?? null)
       } catch (err) {
@@ -236,22 +211,23 @@ export default function ExpertQueue4() {
         setLoading(false)
       }
     },
-    [branchId, firmaId, markaId],
+    [firmaId, markaId],
   )
 
-  /* ----- Başlatınca veri çek ----- */
+  /* ----- Başlatınca ve bülten değişince veri çek ----- */
   useEffect(() => {
-    if (started) fetchData(page)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [started, page])
+    if (!started || !bulletinId || !branchId) return
+    fetchData(page, bulletinId, branchId)
+  }, [started, page, bulletinId, branchId, fetchData])
 
   /* ----- Marka değişince ilk aday aktif olsun ----- */
   const currentBrand = groups[currentBrandIndex]
+  const currentBrandKey = currentBrand?.trademark_id
   useEffect(() => {
     if (!currentBrand) return
     const firstPending = currentBrand.reviews.find((r) => r.status === DECISIONS.PENDING) ?? currentBrand.reviews[0]
     if (firstPending) setActiveReviewId(firstPending.id)
-  }, [currentBrand?.trademark_id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [currentBrandKey, currentBrand])
 
   /* ----- Toast auto-dismiss ----- */
   useEffect(() => {
@@ -438,7 +414,7 @@ export default function ExpertQueue4() {
   }
 
   /* ----- Render ----- */
-  const canStart = !!branchId
+  const canStart = !!branchId && !!bulletinId
 
   return (
     <Box
@@ -471,12 +447,17 @@ export default function ExpertQueue4() {
           markaLoading={markaLoading}
           onMarkaSearch={handleMarkaSearch}
           canStart={canStart}
+          bulletinSelected={!!bulletinId}
           onStart={() => setStarted(true)}
         />
       ) : loading ? (
         <LoadingScreen />
       ) : error ? (
-        <ErrorScreen message={error} onBack={resetToScope} onRetry={() => fetchData(page)} />
+        <ErrorScreen
+          message={error}
+          onBack={resetToScope}
+          onRetry={() => bulletinId && branchId && fetchData(page, bulletinId, branchId)}
+        />
       ) : groups.length === 0 ? (
         <EmptyScreen onBack={resetToScope} />
       ) : currentBrand ? (
@@ -496,7 +477,7 @@ export default function ExpertQueue4() {
           prevBrandName={groups[currentBrandIndex - 1]?.trademark_name}
           nextBrandName={groups[currentBrandIndex + 1]?.trademark_name}
           onExit={resetToScope}
-          onRefresh={() => fetchData(page)}
+          onRefresh={() => bulletinId && branchId && fetchData(page, bulletinId, branchId)}
           page={page}
           totalPages={totalPages}
           onPageChange={setPage}
@@ -552,6 +533,7 @@ interface ScopeScreenProps {
   markaLoading: boolean
   onMarkaSearch: (q: string) => void
   canStart: boolean
+  bulletinSelected: boolean
   onStart: () => void
 }
 
@@ -572,8 +554,14 @@ function ScopeScreen({
   markaLoading,
   onMarkaSearch,
   canStart,
+  bulletinSelected,
   onStart,
 }: ScopeScreenProps) {
+  const startHint = canStart
+    ? 'Uzman inceleme kuyruğunu aç'
+    : !bulletinSelected
+      ? 'Önce üst baradan bülten seç'
+      : 'Önce şubeni seç'
   return (
     <Box sx={{ maxWidth: 760, margin: '0 auto', padding: '48px 24px 80px' }}>
       <Group spacing={6} sx={{ color: '#868e96', marginBottom: 16, fontSize: 12, letterSpacing: 0.5, textTransform: 'uppercase' }}>
@@ -663,9 +651,7 @@ function ScopeScreen({
       >
         <Box>
           <Text sx={{ color: 'rgba(255,255,255,0.6)', fontSize: 13, marginBottom: 4 }}>Hazır mısın?</Text>
-          <Text sx={{ fontSize: 20, fontWeight: 600 }}>
-            {canStart ? 'Uzman inceleme kuyruğunu aç' : 'Önce şubeni seç'}
-          </Text>
+          <Text sx={{ fontSize: 20, fontWeight: 600 }}>{startHint}</Text>
         </Box>
         <Button
           disabled={!canStart}

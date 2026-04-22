@@ -42,6 +42,7 @@ import type {
   TrademarkDetailOut,
   ExpertReviewOut,
   TrademarkExpertGroup,
+  ExpertQueueV2Group,
   ReviewActionIn,
   BiskReviewOut,
   BiskQueueOut,
@@ -181,6 +182,23 @@ export const similarityApi = {
     params: { page?: number; page_size?: number } = {},
   ): Promise<Paged<TrademarkExpertGroup>> {
     return get('/similarity/review/expert-grouped', params as Record<string, unknown>)
+  },
+
+  /** Uzman inceleme kuyruğu — v2 (marka bazlı gruplu yanıt) */
+  listExpertQueueV2(
+    params: {
+      page?: number
+      page_size?: number
+      bulletin_id?: string
+      branch_id?: string
+      customer_id?: string
+      trademark_id?: string
+      score_type?: string
+      sort?: string
+      status?: string
+    } = {},
+  ): Promise<Paged<ExpertQueueV2Group>> {
+    return get('/similarity/review/expert-queue-v2', params as Record<string, unknown>)
   },
 
   /** Uzman inceleme onayla */

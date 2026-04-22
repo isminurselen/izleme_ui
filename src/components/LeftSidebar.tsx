@@ -25,6 +25,7 @@ const NAV_ITEMS: { label: string; href: string; icon: Icon }[] = [
   { label: "Uzman İnceleme", href: "/marka/uzman-inceleme", icon: IconUserSearch },
   { label: "Uzman İnceleme2", href: "/marka/uzman-inceleme2", icon: IconUserSearch },
   { label: "Uzman İnceleme3", href: "/marka/uzman-inceleme3", icon: IconUserSearch },
+  { label: "Uzman İnceleme 4", href: "/marka/uzman-inceleme4", icon: IconUserSearch },
   { label: "Benzerlik Araştırması", href: "/marka/benzerlik", icon: IconZoomCheck },
   { label: "BISK Onay", href: "/marka/bisk-onay", icon: IconAward },
   { label: "Değerlendirilenler", href: "/marka/onaylananlar", icon: IconCircleCheck },

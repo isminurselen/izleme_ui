@@ -86,6 +86,8 @@ export type {
   ExpertSimilarity,
   ExpertReviewItem,
   TrademarkExpertGroup,
+  ExpertQueueV2Group,
+  ExpertQueueV2Review,
   ReviewActionIn,
   BiskReviewOut,
   BiskQueueOut,

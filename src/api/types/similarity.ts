@@ -285,6 +285,48 @@ export interface TrademarkExpertGroup {
   reviews: ExpertReviewItem[]
 }
 
+// --- Uzman İnceleme V2 (marka bazlı gruplu yanıt) ---
+
+export interface ExpertQueueV2Review {
+  id: string
+  status: string
+  reviewed_by: string
+  reviewed_at: string | null
+  notes: string
+  source: string | null
+  ba_id: string
+  ba_mark_name: string
+  ba_application_number: string
+  ba_applicant_name: string
+  ba_applicant_country: string
+  ba_attorney_company: string
+  ba_bulletin_number: number | null
+  ba_logo_path: string
+  ba_nice_classes: number[]
+  total_score: number
+  risk_level: string
+  text_score: number
+  phonetic_score: number
+  visual_score: number
+  semantic_score: number
+  nice_class_score: number
+}
+
+export interface ExpertQueueV2Group {
+  trademark_id: string
+  trademark_name: string
+  trademark_logo_path: string
+  trademark_nice_classes: number[]
+  customer_id: string
+  customer_name: string
+  max_score: number
+  review_count: number
+  pending_count: number
+  approved_count: number
+  rejected_count: number
+  reviews: ExpertQueueV2Review[]
+}
+
 export interface ExpertSimilarity {
   ba_mark_name: string
   ba_application_number: string

@@ -18,6 +18,7 @@ import { BulletinProvider } from "./context/BulletinContext.tsx";
 import ExpertQueue from "./pages/ExpertQueue.tsx";
 import ExpertQueue2 from "./pages/ExpertQueue2.tsx";
 import ExpertQueue3 from "./pages/ExpertQueue3.tsx";
+import ExpertQueue4 from "./pages/ExpertQueue4.tsx";
 import BenzerlikArastirmasiPage from "./pages/BenzerlikArastirmasiPage.tsx";
 
 /** Giriş gerektiren rotalar — oturum yoksa /giris'e yönlendir */
@@ -108,6 +109,14 @@ export default function App() {
               element={
                 <ProtectedRoute>
                   <ExpertQueue3 />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/marka/uzman-inceleme4"
+              element={
+                <ProtectedRoute>
+                  <ExpertQueue4 />
                 </ProtectedRoute>
               }
             />

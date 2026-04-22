@@ -1,0 +1,7 @@
+export type { Paged } from './common.ts'
+export type * from './customer.ts'
+export type * from './trademark.ts'
+export type * from './bulletin.ts'
+export type * from './similarity.ts'
+export type * from './monitoring.ts'
+export type * from './gazette.ts'

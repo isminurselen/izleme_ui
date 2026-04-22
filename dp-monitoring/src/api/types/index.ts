@@ -1,7 +1,0 @@
-export type { Paged } from './common'
-export type * from './customer'
-export type * from './trademark'
-export type * from './bulletin'
-export type * from './similarity'
-export type * from './monitoring'
-export type * from './gazette'

@@ -1,0 +1,102 @@
+# ============================================================
+# DP-İzleme — .gitignore
+# ============================================================
+
+# --- Dependencies ---------------------------------------------
+node_modules/
+.pnp
+.pnp.js
+.yarn/install-state.gz
+
+# --- Build output ---------------------------------------------
+dist/
+dist-ssr/
+build/
+out/
+*.tsbuildinfo
+
+# --- Vite ------------------------------------------------------
+.vite/
+vite.config.*.timestamp-*
+
+# --- Logs ------------------------------------------------------
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# --- Environment / secrets ------------------------------------
+.env
+.env.local
+.env.*.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.pem
+*.key
+*.cert
+
+# --- Test / coverage ------------------------------------------
+coverage/
+.nyc_output/
+*.lcov
+playwright-report/
+playwright/.cache/
+test-results/
+
+# --- Cache -----------------------------------------------------
+.cache/
+.parcel-cache/
+.eslintcache
+.stylelintcache
+.turbo/
+
+# --- Editor / IDE ---------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.swo
+*.swn
+
+# --- OS --------------------------------------------------------
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.stackdump
+
+# --- TypeScript incremental -----------------------------------
+*.tsbuildinfo
+tsconfig.*.tsbuildinfo
+
+# --- Temp / lokal ---------------------------------------------
+*.local
+tmp/
+temp/
+.tmp/
+
+# --- Claude Code ----------------------------------------------
+.claude/settings.local.json
+.claude/.sessions/
+.claude/memory/
+
+# --- Vercel / Netlify (deploy) --------------------------------
+.vercel
+.netlify
+
+# --- Storybook (ileride eklenirse) ----------------------------
+storybook-static/
+
+# --- Package manager kilitleri (tercih: package-lock.json kalır) ---
+yarn.lock
+pnpm-lock.yaml

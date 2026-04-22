@@ -96,7 +96,9 @@ Pages pass context via query params rather than global state:
 - `tsconfig.node.json` covers `vite.config.ts` only (ES2022 target)
 
 ## Specialized Agents (`.claude/agents/`)
-- **data-manager** — manages `markaData.ts` mock data (legacy; prefer API work)
-- **bug-fixer** — diagnoses and fixes TS/ESLint errors and runtime issues
-- **code-reviewer** — reviews for TypeScript errors, Mantine API usage, performance, security
-- **component-generator** — creates new React/Mantine components (pages, tables, widgets)
+- **senior-developer** — implements features end-to-end in React 19 / TS strict / Mantine 6; follows project patterns, rejects over-engineering
+- **senior-architect** — designs system-level decisions, evaluates trade-offs, plans refactors with parallel-change approach
+- **qa-engineer** — builds manual test scenarios, regression maps, and (when requested) Vitest/RTL/Playwright test setup
+- **code-reviewer** — reviews diffs for TS, React 19, Mantine 6, performance, a11y, security, readability — with severity flags
+- **security-officer** — audits for OWASP Top 10, auth/session hygiene, client-side storage, KVKK/GDPR, npm vulnerabilities
+- **ui-ux-designer** — guides UI/UX decisions: user flows, forms, Turkish microcopy, Mantine patterns, WCAG 2.1 AA
